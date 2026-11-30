@@ -205,7 +205,15 @@
   #rmkDlg .rmk-presets{display:flex;flex-wrap:wrap;gap:.3rem;margin:.4rem 0;}
   #rmkDlg .rmk-presets button{padding:.15rem .5rem;border:1px solid var(--aged);border-radius:10px;background:#fff;cursor:pointer;font-family:inherit;font-size:.72rem;}
   /* まとめノート（章ごとの一覧ページ） */
-  #sumView{position:fixed;inset:0;z-index:410;background:var(--paper);display:none;flex-direction:column;}
+  #sumView{position:fixed;inset:0;z-index:410;background:var(--paper);display:none;flex-direction:column;writing-mode:horizontal-tb;}
+  #sumView *{writing-mode:horizontal-tb;}
+  @media (max-width:700px){
+    /* スマホ：1章ずつ画面いっぱいに表示し、下へスクロールして次の章へ */
+    #sumGrid{grid-template-columns:1fr;padding:.8rem;gap:1rem;}
+    .sum-card{min-height:82vh;padding:.9rem 1rem;}
+    .sum-card h3{font-size:1.4rem;}
+    .sum-card .rp-sum{min-height:14rem;}
+  }
   #sumGrid{flex:1;min-height:0;overflow-y:auto;padding:1.2rem 1.4rem;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2rem;align-content:start;}
   .sum-card{background:#fff;border:1px solid var(--aged);border-radius:12px;padding:1.1rem 1.2rem;box-shadow:2px 2px 8px var(--shadow);display:flex;flex-direction:column;min-height:44rem;}
   .sum-card h3{margin:0 0 .5rem;font-family:'Shippori Mincho',serif;font-size:1.55rem;color:var(--sepia-dark);cursor:pointer;}
@@ -1235,6 +1243,8 @@ function rmkJump(id){
   const el = document.querySelector(`#rdText mark[data-mid="${id}"]`) || document.querySelector(`#rdText > p[data-pi="${m.pi}"]`);
   if (el) el.scrollIntoView({behavior: 'smooth', block: 'start', inline: 'nearest'});
 }
+// 開いている章の記録（既定は閉じたまま。再描画しても開閉状態を保つ）
+const RP_OPEN = new Set();
 function rmkRenderPanel(){
   const box = document.getElementById('rdPanelBody');
   if (!box) return;
@@ -1250,7 +1260,8 @@ function rmkRenderPanel(){
     const ms = marks.filter(m => (m.chPi ?? rdChapterPi(m.pi)) === c.pi);
     const sum = (bk.summaries || {})[c.pi] || '';
     if (c.pi === -1 && !ms.length && !sum) return '';
-    return `<details class="rp-ch"${ms.length || sum ? ' open' : ''}>
+    const key = `${RD.title}|${c.pi}`;
+    return `<details class="rp-ch" data-key="${rdEsc(key)}"${RP_OPEN.has(key) ? ' open' : ''}>
       <summary>${rdEsc(c.name)}<span class="rp-cnt">${ms.length}件</span></summary>
       <textarea class="rp-sum" data-cpi="${c.pi}" placeholder="この章のまとめを書く">${rdEsc(sum)}</textarea>
       ${ms.map(m => `<div class="rp-item" style="--c:${PEN_DARK[m.color] || '#999'}">
@@ -1276,6 +1287,12 @@ function rdTogglePanel(){
   if (!p.hidden) rmkRenderPanel();
 }
 const rdPanelBody = document.getElementById('rdPanelBody');
+// details の toggle は泡立たないため capture で受ける
+rdPanelBody.addEventListener('toggle', e => {
+  const d = e.target;
+  if (!d.matches || !d.matches('details.rp-ch') || !d.dataset.key) return;
+  if (d.open) RP_OPEN.add(d.dataset.key); else RP_OPEN.delete(d.dataset.key);
+}, true);
 rmkApplyLegend();
 rdPanelBody.addEventListener('change', e => {
   if (e.target.matches('input.rp-leg')){
